@@ -1,0 +1,90 @@
+# 在 GitHub Actions 任务摘要里放一张图。
+#
+# 三种写法，按你要给谁看来挑：
+#   A. 文本图 —— 永远能用，什么都不用上传
+#   B. 托管图片 —— 一个 draw URL，数据在里面
+#   C. 提交进仓库的 SVG —— 私密数据，或想让图进版本历史
+#
+# 用法：把下面某一段 workflow 复制到 .github/workflows/。
+
+name: report
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---------------------------------------------------------------
+      # A. 文本图
+      # 摘要里没有 Mermaid 渲染器，但等宽文本渲染得好好的。
+      # 数字跟着图走，读者不用去数格子。
+      # ---------------------------------------------------------------
+      - name: Text chart in the summary
+        shell: bash
+        run: |
+          {
+            echo "### Benchmark"
+            echo
+            echo '```text'
+            echo "bench  crate            time      Δ vs base"
+            echo "────  ────────────────  ────────  ──────────"
+            echo "base  parser               412ms"
+            echo "base  lexer                128ms"
+            echo "tweak parser               388ms   -5.8%"
+            echo "tweak lexer                121ms   -5.5%"
+            echo '```'
+            echo
+            echo "▁▂▃▅▆▇█  parser over 8 runs (ms): 380 388 395 401 405 409 412 430"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ---------------------------------------------------------------
+      # B. 托管图片
+      # URL 是公开的，数据在 URL 里 —— 不要放敏感数据。
+      # ---------------------------------------------------------------
+      - name: Hosted chart in the summary
+        shell: bash
+        run: |
+          url="https://www.x-cmd.com/draw?type=hbar&labels=core,cli,docs,tests&values=10192,2044,3180,1420"
+          {
+            echo "### Size by module"
+            echo
+            echo "![Size by module]($url)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ---------------------------------------------------------------
+      # C. 本地渲染 + 提交进仓库
+      # 私密数据走这条。SVG 进版本历史，diff 里看得到变化。
+      # ---------------------------------------------------------------
+      # - name: Render locally
+      #   shell: bash
+      #   run: |
+      #     npx @x-cmd/draw --type bar \
+      #       --labels Mon,Tue,Wed \
+      #       --values 120,180,90 \
+      #       --out reports/throughput.svg
+      #
+      # - name: Commit the SVG
+      #   run: |
+      #     git config user.name  "github-actions[bot]"
+      #     git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      #     git add reports/throughput.svg
+      #     git commit -m "chore: refresh throughput chart" || exit 0
+      #     git push
+      #
+      # - name: Link it
+      #   shell: bash
+      #   run: |
+      #     raw="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/reports/throughput.svg"
+      #     {
+      #       echo "### Throughput"
+      #       echo
+      #       echo "![Throughput]($raw)"
+      #     } >> "$GITHUB_STEP_SUMMARY"
