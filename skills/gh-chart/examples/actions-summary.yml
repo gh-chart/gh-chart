@@ -1,11 +1,11 @@
-# 在 GitHub Actions 任务摘要里放一张图。
+# A chart in a GitHub Actions job summary.
 #
-# 三种写法，按你要给谁看来挑：
-#   A. 文本图 —— 永远能用，什么都不用上传
-#   B. 托管图片 —— 一个 draw URL，数据在里面
-#   C. 提交进仓库的 SVG —— 私密数据，或想让图进版本历史
+# Three shapes — pick by who is going to read it:
+#   A. Text chart        — always works, nothing to upload
+#   B. Hosted image      — one draw URL, the data lives in the URL
+#   C. Committed SVG     — for private data, or to keep the chart in history
 #
-# 用法：把下面某一段 workflow 复制到 .github/workflows/。
+# Usage: copy one of the blocks below into .github/workflows/.
 
 name: report
 
@@ -23,9 +23,10 @@ jobs:
       - uses: actions/checkout@v4
 
       # ---------------------------------------------------------------
-      # A. 文本图
-      # 摘要里没有 Mermaid 渲染器，但等宽文本渲染得好好的。
-      # 数字跟着图走，读者不用去数格子。
+      # A. Text chart
+      # The summary has no Mermaid renderer, but it renders monospace text
+      # perfectly. The numbers travel with the picture, so the reader never
+      # has to count cells.
       # ---------------------------------------------------------------
       - name: Text chart in the summary
         shell: bash
@@ -46,8 +47,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # ---------------------------------------------------------------
-      # B. 托管图片
-      # URL 是公开的，数据在 URL 里 —— 不要放敏感数据。
+      # B. Hosted image
+      # The URL is public and the data sits in it — do not put sensitive
+      # data here.
       # ---------------------------------------------------------------
       - name: Hosted chart in the summary
         shell: bash
@@ -60,8 +62,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # ---------------------------------------------------------------
-      # C. 本地渲染 + 提交进仓库
-      # 私密数据走这条。SVG 进版本历史，diff 里看得到变化。
+      # C. Render locally and commit the SVG
+      # This is the route for private data. The SVG lands in the repository
+      # history, so the diff shows what changed in the data.
+      #
+      # Needs `permissions: contents: write` on the job.
       # ---------------------------------------------------------------
       # - name: Render locally
       #   shell: bash

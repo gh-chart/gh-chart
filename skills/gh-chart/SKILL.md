@@ -13,64 +13,78 @@ metadata:
   related: "mermaid-cookbook, x-cmd draw, textchart"
 ---
 
-# gh-chart — 在 GitHub 上画图
+# gh-chart — charting on GitHub
 
-同一个「画图」需求，落在不同位置，答案完全不同。这份技能把每一次请求先路由到
-**能渲染它的位置**，再路由到**适合数据的形状**。
+The same request — "draw me a chart" — has a different right answer depending
+on where the chart lands. This skill routes each request first to the
+**surface that can render it**, then to the **shape that fits the data**.
 
-**先定位置，再定形状。顺序反了就会返工。**
-
----
-
-## 第 1 步：目标位置是什么？
-
-先问位置。位置决定了什么能渲染 —— 在错误的位置放正确的图，读者看到的还是源码。
-
-| 目标位置 | 用 | 理由 |
-|---|---|---|
-| Commit Message、CI 日志、终端、`gh` CLI 输出、纯文本邮件 | **Tier 1 文本图** | 纯文本里唯一活下来的东西。宽度 ≤ 80 列。 |
-| README、`docs/`、Wiki、Issue 正文、PR 描述、PR 评论、Discussion、Release Notes | **Tier 2 Mermaid** | 浏览器原生渲染，源码可 diff，主题跟随。 |
-| Task Summary（`$GITHUB_STEP_SUMMARY`）、CI 摘要里的图 | **Tier 1 文本图**，或 **Tier 3 draw → PNG** | 摘要里没有 Mermaid 渲染器；图片只认绝对 URL。 |
-| 同一张图还要在终端、邮件、PDF 里能用 | **Tier 3 x-cmd draw** | 一个 URL、一份 SVG，所有位置通吃。 |
-| 任何「数据要是一张真图」的位置 | **Tier 3 x-cmd draw** | Mermaid 的图表类型太薄。 |
-
-完整的支持矩阵（含每个位置的坑）读 [references/routing-matrix.md](references/routing-matrix.md)。
-**那张表是依据，不是猜测** —— 它写的是实测结果。
-
-## 第 2 步：数据长什么样？
-
-位置定了之后，数据的形状选工具。
-
-| 数据 | 用 | 为什么 |
-|---|---|---|
-| 流程、状态机、时序、库表、类继承 | **Mermaid** | 这是逻辑不是数字。Mermaid 12 的 37 种图型都覆盖了。 |
-| 几个数字做一次对比 | **Mermaid** `xychart-beta`，或干脆一张**表格** | 表格常常比图更清楚。别画表能讲清的事。 |
-| 十个点以上、多条序列、趋势 | **x-cmd draw** | `line` / `area`；Mermaid 的图表类型撑不住。 |
-| Benchmark：速度对体积、覆盖率对包 | **x-cmd draw** | `scatter`，两个度量，第三个维度用气泡大小。 |
-| 下载量、Star、Issue 数随时间 | **x-cmd draw** | `line` / `area`，定期重新取数重新生成 URL。 |
-| 带分组、图标、交叉连线的系统布局 | **x-cmd draw** | `/draw/arch2` 能处理分组与走线。 |
-| 不能公开的数据 | **x-cmd draw 本地渲染** | 托管 URL 是公开 URL。渲染完把 SVG 提交进仓库。 |
+**Surface first, shape second. The other order wastes the work.**
 
 ---
 
-## Tier 1 —— 文本图（TextChart）
+## Step 1 — what is the target surface?
 
-**触发**：Commit Message、CI 日志、终端输出、`gh` CLI 预览、极简状态展示。
+Ask this first. The surface decides what can render at all. The right chart in
+the wrong place is still a block of source code.
 
-**做法**：直接输出等宽对齐的字符图。
+| Target surface | Use | Why |
+|---|---|---|
+| Commit message, CI log, terminal, `gh` CLI output, plain-text email | **Tier 1 text chart** | The only thing that survives plain text. Keep it under 80 columns. |
+| README, `docs/`, wiki, issue body, PR description, PR comment, discussion, release notes | **Tier 2 Mermaid** | Renders in the browser, diffable as source, theme-aware, free. |
+| Job summary (`$GITHUB_STEP_SUMMARY`) | **Tier 1 text chart**, or **Tier 3 draw → PNG** | The summary has no Mermaid renderer, and only resolves images from absolute URLs. |
+| The same diagram also has to work in a terminal, an email or a PDF | **Tier 3 x-cmd draw** | One URL, one SVG, every surface — and the data stays readable. |
+| Anywhere that needs a real chart of numbers | **Tier 3 x-cmd draw** | Mermaid's chart types are a curiosity; draw has fifteen proper ones. |
 
-规则（这几条决定了它读不读得懂）：
+The full support matrix, including the traps in each surface, is in
+[references/routing-matrix.md](references/routing-matrix.md).
+**That matrix is the authority, not a guess** — it is written from measurements
+against GitHub.
 
-1. **宽度 ≤ 80 列。** 终端按 80 列折行；手机上 Commit Message 不横向滚动。
-2. **一字形一格。** `█` 每块一列。绝不用宽度超过一格的字符。
-3. **代码块用方块字符（`█ ▉ ▊ ▋ ▌ ▍ ▎ ▏ ░ ▒ ▓`），表格格用 emoji。** Emoji 在多数终端是两格宽。
-4. **数字跟着图走。** 条形图没有刻度，确切值和占比写在旁边。
-5. **颜色不是唯一编码。** 每套字形配图例；状态既用符号也用深浅。
-6. **离散数据不连线。** 散点就是散点。
-7. **太小看不见的占比也是占比。** 非零值都要占一格。
+## Step 2 — what shape is the data?
 
-形状：横向条形 / 堆叠条 / 迷你趋势线（sparkline）/ 折线 / 点阵 / 热力网格 /
-象形图 / 状态矩阵 / 块状甘特 / 子弹图 / 双向条 / 漏斗 / 框线结构图。
+Once the surface is known, the data shape picks between Mermaid and draw.
+
+| The data is | Use | Because |
+|---|---|---|
+| A process, a state machine, a sequence, a schema, a class hierarchy | **Mermaid** | It is logic, not numbers. Mermaid 12 covers all of it. |
+| A few numbers, one comparison | **Mermaid** `xychart-beta`, or a **table** | A table often says it better. Do not draw what a table says better. |
+| Ten points or more, several series, a trend | **x-cmd draw** | `line` / `area`; Mermaid's chart types cannot carry it. |
+| A benchmark: speed against size, coverage by package | **x-cmd draw** | `scatter` — two measures, a third as the bubble size. |
+| Downloads, stars, issue counts over time | **x-cmd draw** | `line` / `area`, regenerated on a schedule. |
+| A system layout with clusters, icons and crossing links | **x-cmd draw** | `/draw/arch2` handles grouping and routing. |
+| Data you cannot publish | **x-cmd draw, rendered locally** | A hosted chart URL is a public URL. Render the SVG and commit it. |
+
+---
+
+## Tier 1 — text chart
+
+**Trigger**: commit message, CI log, terminal output, `gh` CLI preview, a
+minimal status display.
+
+**Do it**: print a monospace, aligned character chart.
+
+The rules — these decide whether the reader can read it at all:
+
+1. **Under 80 columns.** Terminals wrap at 80; GitHub does not scroll sideways
+   on a phone.
+2. **One cell per glyph.** A bar of `█` is one column per cell. Never use a
+   character wider than one cell.
+3. **Block glyphs in code blocks, emoji in table cells.** `█ ▉ ▊ ▋ ▌ ▍ ▎ ▏ ░ ▒ ▓`
+   are one cell wide and safe everywhere. Emoji are two cells wide in most
+   terminals — use them only where a cell has room, and never to encode a number
+   by eye.
+4. **The numbers travel with the picture.** A bar has no scale. Put the exact
+   value and the share next to it.
+5. **Colour is never the only encoding.** Every glyph set carries a legend; a
+   state carries a symbol as well as a shade.
+6. **Discrete data is not connected.** A scatter is dots, not a line through them.
+7. **A share too small to see is still a share.** A non-zero value gets a cell —
+   half a cell if that is what it takes.
+
+Shapes: horizontal bars / stacked bar / sparkline / line / dots / heatmap grid /
+pictogram / state matrix / block gantt / bullet / diverging bar / funnel /
+box-drawing structure.
 
 ```text
 bench  crate            time      Δ vs base
@@ -81,25 +95,31 @@ tweak parser               388ms   -5.8%
 ▁▂▃▅▆▇█  parser over 8 runs (ms): 380 388 395 401 405 409 412 430
 ```
 
-已有工具：`textchart`（`cargo install textchart`）把十四种形状从一份 JSON 渲染出来，
-同一份文档也能渲染成 SVG，两边不会走样。
+A tool that does this properly: `textchart` (`cargo install textchart`) renders
+fourteen shapes from one JSON document, and the same document renders as SVG
+through draw — so the terminal version and the browser version never drift apart.
 
-## Tier 2 —— Mermaid
+## Tier 2 — Mermaid
 
-**触发**：GitHub 网页端（README、Issue 正文、PR 描述、Wiki、Release Notes、Discussion）
-里的逻辑结构图。
+**Trigger**: logic diagrams on the GitHub web side — README, issue body, PR
+description, wiki, release notes, discussions.
 
-**做法**：生成 GitHub 能渲染的 Mermaid 代码块。
+**Do it**: emit a Mermaid block that GitHub can actually render.
 
-硬约束（GitHub 跑的是 Mermaid **12.3.0**，以下都是实测）：
+The hard constraints (GitHub runs Mermaid **12.3.0**; all of these are
+measured):
 
-- **源码不超过 50,000 字符。** 超过直接不渲染，只显示 "Maximum text size in diagram exceeded"。
-- **只用 Mermaid 12 的 37 种图型。** `zenuml`、`json`、`yaml`、`c4-beta` 是 13 才有的，会报
-  "No diagram type detected"。
-- **beta 图型用 `-beta` 拼写**：`sankey-beta`、`xychart-beta`、`radar-beta`、`block-beta`、`packet-beta`。
-- **`securityLevel`、`startOnLoad`、`maxTextSize` 改不动。** init 指令只能改 `theme`。
-- **布局由 ELK 决定，钉不住。** 确切位置重要就自己渲染 SVG 提交。
-- **`click` 处理器活不下来。** 只有 `href` 链接有效。
+- **Keep the source under 50,000 characters.** Past that GitHub does not
+  render it at all — it shows "Maximum text size in diagram exceeded".
+- **Use only the 37 types Mermaid 12 has.** `zenuml`, `json`, `yaml` and
+  `c4-beta` arrived in 13 and fail with "No diagram type detected".
+- **Beta types need the `-beta` spelling**: `sankey-beta`, `xychart-beta`,
+  `radar-beta`, `block-beta`, `packet-beta`.
+- **`securityLevel`, `startOnLoad` and `maxTextSize` are locked.** An init
+  directive can change `theme` and nothing else.
+- **The layout is ELK's and you cannot pin it.** If the exact arrangement
+  matters, render the SVG yourself and commit it.
+- **`click` handlers do not survive.** Only `href` links work.
 
 ```mermaid
 flowchart LR
@@ -108,79 +128,93 @@ flowchart LR
   API --> CACHE[(Cache)]
 ```
 
-**移交**：图型选不准、语法报错、想要一个确认能渲染的样例 —— 移交
-[mermaid-cookbook](https://x-cmd.com/mermaid/gallery)。它有 72 个跑得通的样例和一份
-「什么写法会变成错误卡片」的清单。移交时说清楚：Mermaid 难在哪一层（选型还是语法），
-以及图要讲清的是什么事。
+**Hand off** when the diagram type or the Mermaid syntax is the hard part —
+which type expresses this, and how to write it so it parses — to
+[mermaid-cookbook](https://x-cmd.com/mermaid/gallery). It carries 72 diagrams
+known to render and a list of the gotchas that turn into error cards. Say what
+is hard (the choice of type, or the syntax) and what the diagram has to
+explain.
 
-## Tier 3 —— x-cmd draw
+## Tier 3 — x-cmd draw
 
-**触发**：
+**Trigger**:
 
-1. **数据与统计**：柱状图、折线图、饼图、Benchmark 对比、覆盖率、下载趋势、Actions 报告。
-2. **Mermaid 的盲区**：要在终端 `gh` CLI 预览、邮件通知或不支持 Mermaid 的环境里展示；
-   或者要一张可外链的高清 SVG。
-3. **一源多端**：同一份数据，CLI 里给开发者看，PR/Issue 里给评审看。
-4. **复杂拓扑**：超出手写 ASCII 对齐能力的架构图。
+1. **Data and statistics**: bar, line, pie, benchmark comparison, coverage,
+   download trends, Actions reports.
+2. **Mermaid's blind spots**: the diagram has to be previewed in a terminal
+   through the `gh` CLI, or shown in an email or anywhere Mermaid does not
+   render; or you need an external, high-resolution SVG to embed.
+3. **One source, many surfaces**: the same data goes to developers in the CLI
+   and to reviewers in a PR or issue.
+4. **Dense topology**: an architecture diagram past what hand-aligned ASCII can
+   hold together.
 
-**做法**：把数据和样式写进 URL，GET 它返回 SVG。
+**Do it**: put the data and the styling in a URL. GET it, get SVG.
 
 ```text
 https://www.x-cmd.com/draw?type=pie&labels=TS,Py,Go&values=4821,2312,980
 ```
 
-八个可直接抄的实例（柱状图、折线图、架构图、覆盖率表、Release Notes 图、CI 摘要 PNG、
-私密数据本地渲染、短链）读 [references/x-cmd-draw-recipes.md](references/x-cmd-draw-recipes.md)。
+Eight ready-to-copy recipes — bar, line, architecture, coverage table, a
+release-notes chart, a CI summary PNG, a local render for private data, and a
+short link — are in
+[references/x-cmd-draw-recipes.md](references/x-cmd-draw-recipes.md).
 
-**环境里有 x CLI 就直接调，没装就给可运行的命令和降级方案**：
+**If the environment has the x CLI, call it. If not, give a runnable command
+and a fallback.**
 
 ```console
 $ npx @x-cmd/draw --type bar --labels Mon,Tue --values 120,180 --out bar.svg
 ```
 
-**交付形式**：
+**Delivery**:
 
-| 位置 | 写法 |
+| Where | What to write |
 |---|---|
-| README | `[![alt](渲染 URL)](explore URL)` —— 图链到编辑器，读者能悬停看数并改参数 |
-| Markdown / 网页 | `![alt](渲染 URL)` |
-| 邮件、Slack、PPT、Word | 加 `format=png&scale=2` |
-| 重要文档 / 私密数据 | 把渲染好的 SVG 存进仓库，再引用本地文件 |
-| 长期固定的分享 | POST 短链 `/draw/c/<hash>`，内容寻址、永久不变（实测时该接口不可用，用前先探；不可用就退回 GET URL） |
+| README | `[![alt](render URL)](explore URL)` — the image links to the explorer, where the reader can hover for numbers and change them |
+| Markdown, web page | `![alt](render URL)` |
+| Email, Slack, PowerPoint, Word | add `format=png&scale=2` |
+| Important documents, private data | render the SVG yourself, store it in the repository, reference the local file |
+| A share that never changes | POST a short link — `/draw/c/<hash>`, content-addressed and immutable (the POST endpoint was down when this was measured; probe it first, and fall back to a GET URL) |
 
-**移交**：x-cmd draw 是渲染终点，不再往别处移交。但它不替代 Mermaid —— 逻辑图仍然是
-Mermaid 更合适。
+**Hand off**: x-cmd draw is the rendering endpoint; there is nothing past it.
+But it does not replace Mermaid — logic diagrams are still Mermaid's job.
 
 ---
 
-## 交付前必查
+## Before you hand it over
 
-- **真的渲染过。** 能联网就把 URL 取回来，确认返回 200、里面确实有 `<svg>`、
-  标签数等于数值数。不能联网就明说「未验证渲染结果」，不要假装看过。
-- **图里只有一个口径。** 一张图只回答一个问题；不混用单位。
-- **数据是真的。** 保留原始数值、单位、时间范围和来源，不把估算当实测。
-- **私密数据不进托管 URL。** 那个 URL 是公开的。本地渲染。
-- **数据会变，图要重新生成。** 托管 URL 把数据冻结在渲染那一刻。
+- **Render it.** If you can reach the network, fetch the URL, check it returned
+  200, that it contains `<svg`, and that the number of labels matches the
+  number of values. If you cannot, say "the rendering is unverified" — do not
+  pretend you looked.
+- **One measure per chart.** A chart that mixes seconds and megabytes says
+  nothing.
+- **The data is real.** Keep the original values, units, time range and source.
+  Do not pass an estimate off as a measurement.
+- **No private data in a hosted URL.** That URL is public. Render locally.
+- **Regenerate, do not reuse.** A hosted URL freezes the data at render time.
+  If the number changes next week, the URL has to be regenerated.
 
-## 什么时候该说「这里不该画图」
+## When to say "this should not be a chart"
 
-- 表格能讲清楚的事 —— 表格比图好。
-- 三个点的对比 —— 列表比图好。
-- 图不会被任何人看到 —— 比如只在本地跑一次的脚本输出。
+- A table says it better.
+- Three points — a list says it better.
+- Nobody will ever see it — a script that runs once on your machine.
 
-克制一点。**能不用图就不用图**，是这个技能最容易被忽略的一半。
+Restraint is half of this skill. **Not needing a chart is a result too.**
 
 ---
 
-## 参考文件
+## Reference files
 
-| 需要 | 读取 |
+| Need | Read |
 |---|---|
-| 每个 GitHub 位置能渲染什么、坑在哪 | [references/routing-matrix.md](references/routing-matrix.md) |
-| x-cmd draw 的八个实例与交付写法 | [references/x-cmd-draw-recipes.md](references/x-cmd-draw-recipes.md) |
-| CI 里生成图表的现成 YAML | [examples/actions-summary.yml](examples/actions-summary.yml) |
-| 给 PR 回帖一张图的现成 YAML | [examples/pr-comment.yml](examples/pr-comment.yml) |
+| What each GitHub surface renders, and where it breaks | [references/routing-matrix.md](references/routing-matrix.md) |
+| Eight x-cmd draw recipes, encoding rules and failure modes | [references/x-cmd-draw-recipes.md](references/x-cmd-draw-recipes.md) |
+| Ready YAML for a chart in a job summary | [examples/actions-summary.yml](examples/actions-summary.yml) |
+| Ready YAML for a chart in a PR | [examples/pr-comment.yml](examples/pr-comment.yml) |
 
-本技能站点：<https://gh-chart.github.io>
-Mermaid 案例库：<https://x-cmd.com/mermaid/gallery>
-x-cmd draw 编辑器：<https://www.x-cmd.com/draw/explore>
+Guides (English and 中文): <https://gh-chart.github.io>
+Mermaid gallery: <https://x-cmd.com/mermaid/gallery>
+x-cmd draw explorer: <https://www.x-cmd.com/draw/explore>

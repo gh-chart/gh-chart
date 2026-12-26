@@ -1,10 +1,11 @@
-# 在 PR 里回一张图。
+# A chart in a pull request.
 #
-# 两种场景：
-#   - 托管图片：URL 进评论，数据在里面，评审可以点开改参数
-#   - 本地渲染后上传：数据不能公开时走这条
+# Two shapes:
+#   - Hosted image: the URL goes in the comment, the data sits in the URL,
+#     and the reviewer can open the explorer and change a number.
+#   - Render locally and upload: for data that cannot be published.
 #
-# 用法：复制到 .github/workflows/pr-chart.yml。
+# Usage: copy into .github/workflows/pr-chart.yml.
 
 name: pr-chart
 
@@ -22,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # ---------------------------------------------------------------
-      # 托管图片
+      # Hosted image
       # ---------------------------------------------------------------
       - name: Comment a hosted chart on the PR
         env:
@@ -34,8 +35,9 @@ jobs:
           gh pr comment "$PR_NUMBER" --body "$body"
 
       # ---------------------------------------------------------------
-      # 本地渲染 + 作为附件上传
-      # 数据不能公开时用这条。附件不进仓库历史，但也不会过期。
+      # Render locally and upload as an attachment
+      # Use this when the data cannot be published. The attachment does not
+      # enter the repository history, and it does not expire either.
       # ---------------------------------------------------------------
       # - name: Render locally
       #   run: |
@@ -60,7 +62,10 @@ jobs:
       #     gh pr comment "$PR_NUMBER" --body "$body"
 
 # ---------------------------------------------------------------------
-# 给 PR 描述补一张 Mermaid 图（PR 描述本身能渲染 Mermaid 代码块）。
+# A Mermaid diagram in the PR description.
+#
+# A PR description renders Mermaid, so logic diagrams go here — not into a
+# hosted image and not into a PNG.
 # ---------------------------------------------------------------------
 #
 # - name: Add a diagram to the PR description

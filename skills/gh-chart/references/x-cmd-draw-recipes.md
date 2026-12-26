@@ -1,80 +1,94 @@
-# x-cmd draw 实例 —— 八个能直接抄的图
+# x-cmd draw recipes — eight charts you can copy straight over
 
-> 全部基于 x-cmd draw 的公开接口。参数与 URL 一一对应。
-> 完整参考：<https://github.com/x-cmd/draw/tree/main/skills/x-cmd-draw>
+> All of them are built on x-cmd draw's public interface. The parameters and
+> the URL are the same thing.
+> The full reference: <https://github.com/x-cmd/draw/tree/main/skills/x-cmd-draw>
 
-## 先记住三件事
+## Three things to keep in mind first
 
-**1. URL 就是那张图。** 数据和样式都在 query string 里，所以 diff 显示的是数据的变化，
-Agent 读得懂链接里的数字并能改。
+**1. The URL is the chart.** The data and the styling live in the query
+string, so a diff shows a change in the data, and an agent can read the
+numbers out of the link and change them.
 
-**2. 托管 URL 是公开的。** 不要放密码、令牌、个人数据、内部架构或未经批准的内部统计。
-这类数据走第 7 个实例。
+**2. A hosted URL is public.** No passwords, tokens, personal data, internal
+architecture or unapproved internal statistics. That data takes recipe 7.
 
-**3. 编码分两类。**
-- **URL 层的字符**（空格 `+` `&` `#` `%` `<` `>`）—— 要编码。用环境自带的编码函数，
-  别手写百分号，也别编码两次。
-- **draw 的结构字符**（`,` `;` `:` `=` `/` `@` `>`）—— **编码救不了**，因为 URL 是解码之后
-  才被切分的。列表参数改用重复参数（`labels=A&labels=B`）；结构图的标签里避开 `;` 和 `:`；
-  复杂数据改用 `?d=` 加 JSON。
+**3. Encoding comes in two classes.**
+- **URL-level characters** (space `+` `&` `#` `%` `<` `>`) — encode them. Use
+  the encoding function your environment provides; do not hand-write percent
+  signs, and do not encode twice.
+- **Draw's structural characters** (`,` `;` `:` `=` `/` `@` `>`) — encoding
+  does **not** help, because the URL is split *after* it is decoded. Use the
+  repeated-parameter form for lists (`labels=A&labels=B`); keep `;` and `:`
+  out of structure-diagram labels; switch to `?d=` with JSON for anything
+  complicated.
 
 ---
 
-## 1 · 分类对比（横向条形）
+## 1 · Category comparison (horizontal bars)
 
-标签长就用 `hbar`，不要用 `bar`。
+Use `hbar` for long labels, not `bar`.
 
 ```text
 https://www.x-cmd.com/draw?type=hbar&labels=core,cli,docs,tests&values=10192,2044,3180,1420
 ```
 
-## 2 · 趋势（折线，两条序列）
+## 2 · A trend (line, two series)
 
 ```text
 https://www.x-cmd.com/draw?type=line&labels=Jan,Feb,Mar,Apr&series=downloads:900,1200,1050,1600&series=issues:120,90,140,110
 ```
 
-定期更新的数据不会自己刷新 —— 重新取数、重新生成 URL。
+Data that updates on a schedule does not refresh itself — re-fetch the numbers
+and regenerate the URL.
 
-## 3 · Benchmark（散点，两个度量 + 气泡大小）
+## 3 · A benchmark (scatter, two measures and a bubble size)
 
-速度对体积，第三个维度用气泡大小。
+Speed against size, with a third dimension as the bubble size.
 
 ```text
 https://www.x-cmd.com/draw/echarts?d={"title":{"text":"Compression: speed vs ratio"},"xAxis":{"name":"Speed MB/s"},"yAxis":{"name":"Ratio"},"series":[{"type":"scatter","data":[{"name":"zstd","value":[510,2.896]},{"name":"brotli","value":[290,2.883]},{"name":"lz4","value":[675,2.101]}]}]}
 ```
 
-ECharts 的 `?d=` 只在一次性数据时用；URL 超过 16,000 字符就本地渲染。
+`?d=` is for one-off data. Past 16,000 characters, render locally instead.
 
-## 4 · 系统架构（结构图）
+## 4 · System architecture (structure diagram)
 
-节点格式 `id;类型;标签;说明;位置`，连线格式 `from;to;标签`。类型只能是 `ext` `fe` `be` `db` `cloud` `sec` `bus` `svc` 之一，写错会返回 400。标签里不能有 `;` 和 `:`。
+The node format is `id;type;label;detail;position`, the edge format is
+`from;to;label`. The type is one of `ext` `fe` `be` `db` `cloud` `sec` `bus`
+`svc` — an unknown type is a 400, not a wrong-looking icon. Labels must not
+contain `;` or `:` — use `%0A` for a line break.
 
 ```text
 https://www.x-cmd.com/draw/arch2?n=cli;fe;The+gh+CLI;Your+terminal;r0c0&n=api;be;The+GitHub+API;Cloudflare+Worker;r0c1&n=db;db;The+Index;Postgres;r0c2&e=cli;api;GET+/repos&e=api;db;query
 ```
 
-没有事实依据的服务调用关系，不要凭空连线。
+Do not draw service relationships that have no factual basis.
 
-## 5 · 覆盖率表（表格图型）
+## 5 · A coverage table (the table chart type)
 
 ```text
 https://www.x-cmd.com/draw?type=table&cols=Service,Errors,Coverage&rows=api:12:94.2&worker:9:88.7
 ```
 
-## 6 · Release Notes 里的图
+## 6 · A chart in release notes
 
-发版说明用图回答「这个版本长什么样、健不健康、欠了什么债」，而不只是「改了什么」。
+A release announcement should use charts to answer "what does this version
+look like, is it healthy, what is still owed" — not just "what changed".
 
-- 顶部一张「这一版有多大」：改了多少文件、加了多少行 —— 用 `hbar`。
-- 中间一段「性能有没有变」：Benchmark 前后对比 —— 用 `combo` 或 `scatter`。
-- 结尾一张「还欠着什么」：未关闭的 issue 按标签分布 —— 用 `bar`。
+- **At the top, "how big is this release"** — files changed, lines added. Use
+  `hbar`.
+- **In the middle, "did performance move"** — a benchmark before and after.
+  Use `combo` or `scatter`.
+- **At the end, "what is still owed"** — open issues by label. Use `bar`.
 
-图要配一句人话结论。读者先看结论，再决定要不要看图。
+Every chart gets a sentence of conclusion next to it. The reader takes the
+conclusion first and then decides whether to look at the picture.
 
-## 7 · 私密数据（本地渲染）
+## 7 · Private data (render locally)
 
-托管 URL 公开，所以敏感数据在本地渲染，把 SVG 提交进仓库。
+A hosted URL is public, so sensitive data is rendered locally and the SVG is
+committed to the repository.
 
 ```console
 $ npm i -g @x-cmd/draw
@@ -82,18 +96,20 @@ $ draw --type bar --labels Mon,Tue,Wed --values 120,180,90 --out reports/through
 $ npx @x-cmd/draw echarts '<option json>' --out reports/bench.svg
 ```
 
-`--out x.png` 出 PNG。ECharts 层接受内联 JSON、文件或 stdin，没有 URL 长度限制。
-Deno 从 JSR 引库（`deno add jsr:@x-cmd/draw`），JSR 版没有 CLI。
+`--out x.png` writes a PNG instead. The ECharts layer accepts inline JSON, a
+file or stdin, with no URL length limit. Deno users import the library from
+JSR — `deno add jsr:@x-cmd/draw` — there is no Deno CLI.
 
-渲染完在 README 里引用本地文件：
+Reference the local file afterwards:
 
 ```markdown
 ![Throughput](reports/throughput.svg)
 ```
 
-## 8 · 长期固定的分享（短链）
+## 8 · A share that never changes (short link)
 
-内容寻址、永久不变。适合贴在 issue 或 release 里、不想每次改数据就换链接的地方。
+Content-addressed and immutable. Good for an issue or a release, where you do
+not want a new link every time the data moves.
 
 ```console
 $ curl -s -X POST "https://www.x-cmd.com/draw?type=pie" \
@@ -101,42 +117,50 @@ $ curl -s -X POST "https://www.x-cmd.com/draw?type=pie" \
     -d '{"data":[{"label":"TS","value":4821},{"label":"Py","value":2312}]}' -i
 ```
 
-body 要的是 `data` 数组，每个元素是 `{"label":string,"value":number}` —— 不是
-`labels`/`values` 两个平行的键。返回的 `location` 指向 `/draw/c/<hash>`。
+The body wants a `data` array of `{"label":string,"value":number}` — not
+parallel `labels`/`values` keys. The `location` header points at
+`/draw/c/<hash>`.
 
-**这个接口在 2026-12 实测时返回 502**（GET 一切正常）。用之前先探一次；不可用就退回
-GET URL —— 长一点，但永远在。数据变了就再 POST 一次，拿新的 hash。
+**This endpoint returned 502 when it was measured in December 2026** (GET is
+fine). Probe it before relying on it; if it is down, fall back to a GET URL —
+longer, but always there. When the data changes, POST again and take the new
+hash.
 
 ---
 
-## 交付写法对照
+## Delivery forms
 
-| 位置 | 写法 |
+| Where | What to write |
 |---|---|
-| README | `[![alt](渲染 URL)](explore URL)` |
-| 编辑器链接 | 参数不变，`/draw` 换成 `/draw/explore` |
-| Markdown / 网页 | `![alt](渲染 URL)` |
-| 邮件、Slack、PPT、Word | 加 `format=png&scale=2` |
-| 私密或长期 | 本地渲染后提交文件 |
-| 永不变的链接 | POST 短链 |
+| README | `[![alt](render URL)](explore URL)` |
+| Explorer link | same parameters, `/draw` becomes `/draw/explore` |
+| Markdown, web page | `![alt](render URL)` |
+| Email, Slack, PowerPoint, Word | add `format=png&scale=2` |
+| Private or long-lived | render locally and commit the file |
+| A link that never changes | POST a short link |
 
-`v=N` 固定渲染器版本参数，但不承诺部署演进之后输出还一模一样。
+The bare `https://x-cmd.com/draw` redirects to `https://www.x-cmd.com/draw`;
+use the `www` form in image embeds so nothing has to follow a redirect.
 
-## 常见错误
+`v=N` pins the renderer version parameter. It does not promise the output
+stays byte-identical across a deployment.
 
-| 症状 | 原因 | 怎么办 |
+## What usually goes wrong
+
+| Symptom | Cause | What to do |
 |---|---|---|
-| 数据被切成两半 | 值里有 `,` `;` `:` | 用重复参数，或改用 `?d=` 加 JSON |
-| 返回 4xx | 参数拼错 | 响应正文带修正示例，按提示重拼，最多重试两次 |
-| URL 太长 | 参数太多 | 改用 POST 短链，或本地渲染 |
-| 标注整层消失 | 类别太多 | 先聚合再画；`pie` 超过 9 类会并进 Other |
-| 图里出现意料之外的东西 | `sankey` 漏了流向 | 检查 `links=` 是否引用了已定义的节点 |
-| 图和数对不上 | 标签数 ≠ 数值数 | 对一遍；不要把估算当实测 |
+| The data is split in half | A value contains `,` `;` or `:` | Repeat the parameter, or switch to `?d=` with JSON |
+| A 4xx comes back | A parameter is wrong | The body carries a correction example — follow it, and retry at most twice |
+| The URL is too long | Too many parameters | Use a POST short link, or render locally |
+| A label layer disappears | Too many categories | Aggregate first; `pie` merges anything past 9 categories into Other |
+| Something unexpected is in the chart | A `sankey` is missing a flow | Check that every `links=` target is a defined node |
+| The chart and the numbers disagree | Label count ≠ value count | Count them; do not pass an estimate off as a measurement |
 
-## 语义检查比 200 更重要
+## The semantic checks matter more than the 200
 
-- 桑基的流向符合真实业务方向；没有真实流量数据就别画桑基。
-- 时序图的请求/响应、分支与实际调用一致。
-- ER 图的主外键关系真实存在。
-- 时间序列用 `line`/`area`，不用 `pie`。
-- 一个图只回答一个问题，不混用单位。
+- A Sankey's direction matches the real business flow; do not draw a Sankey
+  without real flow data.
+- A sequence diagram's requests, responses and branches match the real calls.
+- An ER diagram's keys and foreign keys actually exist.
+- Time series use `line`/`area`, not `pie`.
+- One chart answers one question, and units are not mixed.
